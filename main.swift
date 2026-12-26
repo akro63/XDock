@@ -2,6 +2,7 @@ import Cocoa
 import IOKit.ps
 import ScreenCaptureKit
 import ServiceManagement
+import Sparkle
 import SwiftUI
 
 let prefs = UserDefaults.standard
@@ -258,7 +259,7 @@ struct Options: View {
         Image(systemName: "square.stack.3d.up.fill").foregroundStyle(model.accent)
         Text("XDock")
         Spacer()
-        Text("0.2").font(.caption).foregroundStyle(.secondary)
+        Text("0.3").font(.caption).foregroundStyle(.secondary)
       }.font(.title.bold())
       TabView {
         Form {
@@ -564,6 +565,14 @@ struct Bar: View {
 }
 
 final class Agent: NSObject, NSApplicationDelegate {
+  private var updater: SPUStandardUpdaterController!
+  @objc func checkUpdates() { updater.checkForUpdates(nil) }
+  @objc func toggleUpdates(_ item: NSMenuItem) {
+    let enabled = !updater.updater.automaticallyChecksForUpdates
+    updater.updater.automaticallyChecksForUpdates = enabled
+    updater.updater.automaticallyDownloadsUpdates = enabled
+    item.state = enabled ? .on : .off
+  }
   let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let panel = NSPanel(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -580,13 +589,20 @@ final class Agent: NSObject, NSApplicationDelegate {
     }
     status.button?.image = NSImage(
       systemSymbolName: "dock.rectangle", accessibilityDescription: "XDock")
+    updater = SPUStandardUpdaterController(
+      startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     let menu = NSMenu()
     for (title, action) in [
       ("Настройки XDock…", #selector(options)), ("Показать панель", #selector(reveal)),
+      ("Проверить обновления…", #selector(checkUpdates)),
+      ("Автообновления", #selector(toggleUpdates(_:))),
       ("Завершить XDock", #selector(quit)),
     ] {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = self
+      if action == #selector(toggleUpdates(_:)) {
+        item.state = updater.updater.automaticallyChecksForUpdates ? .on : .off
+      }
     }
     status.menu = menu
     panel.isOpaque = false

@@ -14,8 +14,11 @@ mkdir -p build
 out=$(mktemp -d "$PWD/build/release.XXXXXX")
 ./build.sh "$out"
 app="$out/XDock.app"
-codesign --force --options runtime --timestamp --sign "$identity" "$app"
-codesign --verify --strict --verbose=2 "$app"
+fw="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+for nested in "$fw"/XPCServices/*.xpc "$fw/Autoupdate" "$fw/Updater.app" "$app/Contents/Frameworks/Sparkle.framework" "$app"; do
+  codesign --force --options runtime --timestamp --sign "$identity" "$nested"
+done
+codesign --verify --deep --strict --verbose=2 "$app"
 ditto -c -k --keepParent "$app" "$out/submission.zip"
 xcrun notarytool submit "$out/submission.zip" --keychain-profile "$profile" --wait --output-format json > "$out/status.json"
 if [[ $(plutil -extract status raw "$out/status.json") != Accepted ]]; then
@@ -25,6 +28,10 @@ fi
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=4 "$app"
+if [[ -n ${INSTALLER_ID:-} ]]; then
+  ./package.sh "$app"
+  ./update-feed.sh "$app"
+fi
 cd "$out"
 ditto -c -k --keepParent XDock.app XDock.zip
 shasum -a 256 XDock.zip > XDock.zip.sha256
