@@ -5,15 +5,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <title>XDock</title>
 <sparkle:bundleIdentifier>io.github.akro63.XDock</sparkle:bundleIdentifier>
 <item>
-<title>XDock 0.4.2</title>
-<pubDate>Sat, 26 Dec 2026 18:10:54 +0000</pubDate>
-<sparkle:version>8</sparkle:version>
-<sparkle:shortVersionString>0.4.2</sparkle:shortVersionString>
+<title>XDock 0.4.3</title>
+<description><![CDATA[<p>Переход на постоянную подпись. После обновления с 0.4.2 или более ранней версии проверьте запись экрана и универсальный доступ в настройках XDock. macOS может запросить их повторно.</p><p>Starting with 0.4.3, XDock uses a consistent signing certificate. When upgrading from 0.4.2 or earlier, macOS may request Screen Recording and Accessibility again.</p>]]></description>
+<pubDate>Sat, 26 Dec 2026 18:34:04 +0000</pubDate>
+<sparkle:version>9</sparkle:version>
+<sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-<enclosure url="https://github.com/akro63/XDock/releases/download/v0.4.2/XDock-0.4.2.zip" sparkle:edSignature="l0/wJZtBw4YXrlwlRnmcyqAiIfDqChgBbv1xaVGSLzGJ7oB7lSi3hXJafLsoGsm3s9tQ12kRc1j1371xFTP9Cg==" length="2619912" type="application/octet-stream"></enclosure>
+<enclosure url="https://github.com/akro63/XDock/releases/download/v0.4.3/XDock-0.4.3.zip" sparkle:edSignature="VjaWbZlUcrB1c3eamyTr0Jai73Kqnl3LXTHHnlPyoyHPp3aUliYiJf7YXzQ4qHxFmQ2M7UlBduBEYNz9qfNoAw==" length="2629944" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: M0Vu6AYcbztfvBX8qsiTQsIsoMxABZKsERmEG1qh+3Q5ncEKGMuLjdLfYWaUDgzOwJ0i+8m5nviS0hM90ZQPCg==
-length: 1025
+edSignature: ti31l/YSnEZMHGzPZKXTuM1Duf2D95Wranp5jUBCK9OKrn/lLHkM/QKl8KZ2ZvBmjqiRo//cqZEWeCi09VyCCQ==
+length: 1561
 -->
