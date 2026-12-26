@@ -5,15 +5,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.2"><img alt="Версия 0.4.2" src="https://img.shields.io/badge/XDock-0.4.2-65e5ff?style=flat-square&labelColor=10233b"></a>
+  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.3"><img alt="Версия 0.4.3" src="https://img.shields.io/badge/XDock-0.4.3-65e5ff?style=flat-square&labelColor=10233b"></a>
   <img alt="macOS 27 и новее" src="https://img.shields.io/badge/macOS-27%2B-b6ccff?style=flat-square&logo=apple&labelColor=10233b">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple-Silicon-8cebd6?style=flat-square&labelColor=10233b">
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-ccbcff?style=flat-square&labelColor=10233b"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.2/XDock.pkg">Скачать XDock.pkg</a></strong> ·
-  <a href="https://github.com/akro63/XDock/releases/download/v0.4.2/SHA256SUMS">SHA-256</a> ·
+  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.3/XDock.pkg">Скачать XDock.pkg</a></strong> ·
+  <a href="https://github.com/akro63/XDock/releases/download/v0.4.3/SHA256SUMS">SHA-256</a> ·
   <a href="https://github.com/akro63/XDock/releases">Все версии</a> ·
   <a href="https://github.com/akro63/XDock/issues">Сообщить об ошибке</a>
 </p>
@@ -26,6 +26,8 @@
 </p>
 
 **XDock** заменяет стандартный Dock на Mac. При первом запуске он переносит закреплённые приложения. Подведите курсор к нижнему краю экрана, чтобы увидеть панель. Нажмите на ползунки справа, чтобы настроить её под себя.
+
+**Переход на 0.4.3.** С этой версии публичные сборки используют постоянный сертификат подписи. При обновлении с 0.4.2 или более ранней версии macOS может повторно запросить запись экрана и универсальный доступ. Проверьте результат в «Настройки XDock → Доступ». В «Диагностике» теперь видно имя сертификата. Не добавляйте сертификат в доверенные вручную.
 
 > [!IMPORTANT]
 > Это тестовая версия для Apple Silicon. Установщик пока без подписи Developer ID и нотарификации Apple. Если macOS блокирует установку, оставьте защиту включённой и [соберите XDock локально](#build).
@@ -43,7 +45,7 @@
 ## Установка
 
 1. Завершите другие приложения для замены Dock. Если XDock уже установлен, выберите **Проверить обновления…** в меню XDock.
-2. Для первой установки откройте [XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.4.2/XDock.pkg) и следуйте подсказкам. Запустите XDock из «Программ».
+2. Для первой установки откройте [XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.4.3/XDock.pkg) и следуйте подсказкам. Запустите XDock из «Программ».
 3. В настройках выберите **Стиль**, чтобы изменить вид панели и включить запуск при входе. В разделе **Панель** расставьте ярлыки и разделители. Нажмите **Применить**.
 
 ## Галерея окон в 0.4.2
@@ -112,7 +114,7 @@ killall Dock
 Проект использует SwiftUI и AppKit. Проверено на Apple Silicon с Swift 6.4 и SDK macOS 27.2. Установите Apple Command Line Tools. Для загрузки Sparkle 2.11.1 нужен интернет.
 
 ```sh
-git clone --branch v0.4.2 --depth 1 https://github.com/akro63/XDock.git
+git clone --branch v0.4.3 --depth 1 https://github.com/akro63/XDock.git
 cd XDock
 make check
 open build

@@ -36,6 +36,7 @@ sig=$(xmllint --xpath 'string(//enclosure/@*[local-name()="edSignature"])' appca
 pkgutil --expand-full build/XDock.pkg "$tmp/pkg"
 ditto -x -k "build/$archive" "$tmp/zip"
 for app in "$tmp/pkg/Core.pkg/Payload/XDock.app" "$tmp/zip/XDock.app"; do
+  bash Tests/identity.sh "$app"
   codesign --verify --deep --strict "$app"
   cmp Info.plist "$app/Contents/Info.plist"
   for binary in MacOS/XDock Helpers/XDockRecovery; do

@@ -5,15 +5,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.2"><img alt="Versión 0.4.2" src="https://img.shields.io/badge/XDock-0.4.2-65e5ff?style=flat-square&labelColor=10233b"></a>
+  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.3"><img alt="Versión 0.4.3" src="https://img.shields.io/badge/XDock-0.4.3-65e5ff?style=flat-square&labelColor=10233b"></a>
   <img alt="macOS 27 o posterior" src="https://img.shields.io/badge/macOS-27%2B-b6ccff?style=flat-square&logo=apple&labelColor=10233b">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple-Silicon-8cebd6?style=flat-square&labelColor=10233b">
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-ccbcff?style=flat-square&labelColor=10233b"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.2/XDock.pkg">Descargar XDock.pkg</a></strong> ·
-  <a href="https://github.com/akro63/XDock/releases/download/v0.4.2/SHA256SUMS">SHA-256</a> ·
+  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.3/XDock.pkg">Descargar XDock.pkg</a></strong> ·
+  <a href="https://github.com/akro63/XDock/releases/download/v0.4.3/SHA256SUMS">SHA-256</a> ·
   <a href="https://github.com/akro63/XDock/releases">Versiones</a> ·
   <a href="https://github.com/akro63/XDock/issues">Informar de un error</a>
 </p>
@@ -26,6 +26,8 @@
 </p>
 
 **XDock** es un Dock personalizable para Mac con Apple Silicon. Permite explorar las ventanas de cada aplicación, restaurarlas y cerrarlas desde sus miniaturas. La primera vez que se abre, importa las aplicaciones fijadas.
+
+**Actualización a 0.4.3.** Las versiones públicas ahora usan el mismo certificado de firma. Al actualizar desde 0.4.2 o una versión anterior, macOS puede volver a solicitar permisos de grabación de pantalla y accesibilidad. Comprueba los permisos en **Доступ** y consulta el nombre del certificado en **Диагностика**. No marques el certificado como de confianza manualmente.
 
 > [!IMPORTANT]
 > Esta versión de prueba requiere macOS 27 o posterior. El instalador carece de firma Developer ID y de notarización de Apple. Si macOS bloquea la instalación, mantén activadas las protecciones y [compila el proyecto](#build).
@@ -65,7 +67,7 @@ Para recuperar el Dock original, cierra XDock o desactiva **Заменять Doc
 Instala las herramientas de línea de comandos de Apple. La compilación descarga y verifica Sparkle 2.11.1. Probado con Swift 6.4 y el SDK de macOS 27.2. Tras las pruebas, mueve XDock.app a Aplicaciones. Usa `make package` para crear el instalador. En un fork, sustituye la URL del canal y la clave pública en Info.plist.
 
 ```sh
-git clone --branch v0.4.2 --depth 1 https://github.com/akro63/XDock.git
+git clone --branch v0.4.3 --depth 1 https://github.com/akro63/XDock.git
 cd XDock
 make check
 open build

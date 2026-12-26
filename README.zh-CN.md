@@ -5,15 +5,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.2"><img alt="版本 0.4.2" src="https://img.shields.io/badge/XDock-0.4.2-65e5ff?style=flat-square&labelColor=10233b"></a>
+  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.3"><img alt="版本 0.4.3" src="https://img.shields.io/badge/XDock-0.4.3-65e5ff?style=flat-square&labelColor=10233b"></a>
   <img alt="macOS 27 及以上版本" src="https://img.shields.io/badge/macOS-27%2B-b6ccff?style=flat-square&logo=apple&labelColor=10233b">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple-Silicon-8cebd6?style=flat-square&labelColor=10233b">
   <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-ccbcff?style=flat-square&labelColor=10233b"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.2/XDock.pkg">下载 XDock.pkg</a></strong> ·
-  <a href="https://github.com/akro63/XDock/releases/download/v0.4.2/SHA256SUMS">SHA-256</a> ·
+  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.3/XDock.pkg">下载 XDock.pkg</a></strong> ·
+  <a href="https://github.com/akro63/XDock/releases/download/v0.4.3/SHA256SUMS">SHA-256</a> ·
   <a href="https://github.com/akro63/XDock/releases">所有版本</a> ·
   <a href="https://github.com/akro63/XDock/issues">报告问题</a>
 </p>
@@ -26,6 +26,8 @@
 </p>
 
 **XDock** 是一款适用于 Apple 芯片 Mac 的自定义程序坞。将指针悬停在应用图标上，即可浏览、还原或关闭窗口。首次启动时，XDock 会导入已固定的应用。
+
+**升级到 0.4.3。** 从此版本起，公开发布的构建使用固定的签名证书。从 0.4.2 或更早版本升级时，macOS 可能会再次请求屏幕录制和辅助功能权限。请在 XDock 设置的 **Доступ** 中检查权限，在 **Диагностика** 中查看证书名称。请勿手动将证书设为受信任。
 
 > [!IMPORTANT]
 > 此预览版需要 macOS 27 或更高版本。安装包尚未使用 Developer ID 签名，也未通过 Apple 公证。如果 macOS 阻止安装，请保留系统安全设置并[从源码构建](#build)。
@@ -65,7 +67,7 @@
 请先安装 Apple 命令行工具。构建脚本会下载并校验 Sparkle 2.11.1。项目已在 Swift 6.4 和 macOS 27.2 SDK 上测试。检查通过后，将 XDock.app 移到“应用程序”。运行 `make package` 可生成安装包。维护自己的分支时，请替换 Info.plist 中的更新源地址和公钥。
 
 ```sh
-git clone --branch v0.4.2 --depth 1 https://github.com/akro63/XDock.git
+git clone --branch v0.4.3 --depth 1 https://github.com/akro63/XDock.git
 cd XDock
 make check
 open build
