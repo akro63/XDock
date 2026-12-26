@@ -1,4 +1,5 @@
 import Cocoa
+import Security
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -235,6 +236,20 @@ func yandexMedia(_ code: Int) {
   up.postToPid(player.processIdentifier)
   checks.playerStatus = "Клавиша " + name + " отправлена в Яндекс Музыку. Проверьте реакцию плеера."
 }
+private let signingLabel: String = {
+  var code: SecStaticCode?
+  var details: CFDictionary?
+  guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &code) == errSecSuccess,
+    let code,
+    SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &details)
+      == errSecSuccess,
+    let data = details as? [String: Any]
+  else { return "Не удалось проверить" }
+  guard let certificates = data[kSecCodeInfoCertificates as String] as? [SecCertificate],
+    let leaf = certificates.first
+  else { return "Ad hoc" }
+  return SecCertificateCopySubjectSummary(leaf) as String? ?? "Сертификат"
+}()
 struct Diagnostics: View {
   @ObservedObject var state = checks
   @ObservedObject var model: Model
@@ -263,6 +278,7 @@ struct Diagnostics: View {
           "Тестовые кнопки обращаются только к Яндекс Музыке. Если команда не сработала, откройте окно плеера и выйдите из поиска."
         ).font(.caption)
       }
+      LabeledContent("Подпись сборки", value: signingLabel)
       Button("Обновить статус доступа") {
         updateAccess()
         state.objectWillChange.send()

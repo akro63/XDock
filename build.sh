@@ -17,5 +17,6 @@ iconutil -c icns "$tmp/App.iconset" -o "$app/Contents/Resources/App.icns"
 
 mkdir -p "$app/Contents/Helpers"
 swiftc -O Recovery.swift -o "$app/Contents/Helpers/XDockRecovery"
-codesign --force --sign - "$app/Contents/Helpers/XDockRecovery"
-codesign --force --sign - "$app"
+identity="${XDOCK_SIGN_IDENTITY:--}"
+codesign --force --timestamp=none --sign "$identity" "$app/Contents/Helpers/XDockRecovery"
+codesign --force --timestamp=none --sign "$identity" "$app"
