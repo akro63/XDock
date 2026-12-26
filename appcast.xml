@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+<channel>
+<title>XDock</title>
+<sparkle:bundleIdentifier>io.github.akro63.XDock</sparkle:bundleIdentifier>
+<item>
+<title>XDock 0.3.0</title>
+<pubDate>Sat, 26 Dec 2026 11:23:49 +0000</pubDate>
+<sparkle:version>3</sparkle:version>
+<sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+<enclosure url="https://github.com/akro63/XDock/releases/download/v0.3.0/XDock-0.3.0.zip" sparkle:edSignature="BA2JRUHHU9CmiQKpV1z2Corc+zVP+j+ZZc4ITRRaG0u97bfvNTzGPtmSc0/5bdgE81G/zKTatRPLgIdbsoCQDA==" length="2462509" type="application/octet-stream"></enclosure>
+</item>
+</channel>
+</rss><!-- sparkle-signatures:
+edSignature: RC+vGlkDjUfcYscsoMHdsXS2cRjV6fncCOhMFUpEbCF4ZFrdorH8AphmhgxzQaQO7LugfxpHV/o1A3mLvA1GDA==
+length: 1025
+-->
