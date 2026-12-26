@@ -3,15 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akro63/XDock/releases/tag/v0.3.2"><img alt="Версия 0.3.2" src="https://img.shields.io/badge/XDock-0.3.2-65e5ff?style=flat-square&labelColor=10233b"></a>
+  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.0"><img alt="Версия 0.4.0" src="https://img.shields.io/badge/XDock-0.4.0-65e5ff?style=flat-square&labelColor=10233b"></a>
   <img alt="macOS 27 и новее" src="https://img.shields.io/badge/macOS-27%2B-b6ccff?style=flat-square&logo=apple&labelColor=10233b">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple-Silicon-8cebd6?style=flat-square&labelColor=10233b">
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-ccbcff?style=flat-square&labelColor=10233b"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.3.2/XDock.pkg">Скачать XDock.pkg</a></strong> ·
-  <a href="https://github.com/akro63/XDock/releases/download/v0.3.2/SHA256SUMS">SHA-256</a> ·
+  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.0/XDock.pkg">Скачать XDock.pkg</a></strong> ·
+  <a href="https://github.com/akro63/XDock/releases/download/v0.4.0/SHA256SUMS">SHA-256</a> ·
   <a href="https://github.com/akro63/XDock/releases">Все версии</a> ·
   <a href="https://github.com/akro63/XDock/issues">Сообщить об ошибке</a>
 </p>
@@ -34,10 +34,19 @@
 ## Установка
 
 1. Завершите другие приложения для замены Dock. Если XDock уже установлен, выберите **Проверить обновления…** в меню XDock.
-2. Для первой установки откройте [XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.3.2/XDock.pkg) и следуйте подсказкам. Запустите XDock из «Программ».
+2. Для первой установки откройте [XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.4.0/XDock.pkg) и следуйте подсказкам. Запустите XDock из «Программ».
 3. В настройках выберите **Стиль**, чтобы изменить вид панели и включить запуск при входе. В разделе **Панель** расставьте ярлыки и разделители. Нажмите **Применить**.
 
-### Что нового в 0.3.2
+### Что нового в 0.4.0
+
+- Перетаскивайте закреплённые иконки на панели. Правый клик → «Объединить с…» создаёт папку или добавляет ярлык в существующую. Нажмите на папку, чтобы запустить приложение, переименовать папку или развернуть её.
+- В разделе «Стиль» попробуйте четыре готовых сочетания цвета, плотности стекла и увеличения. При наведении плавно увеличиваются и соседние иконки. В строке меню появился знак XDock.
+- Наведите курсор на часы, погоду, плеер или показатели системы. Когда панель скрыта, XDock приостанавливает сбор показателей.
+- В разделе «Виджеты» можно выбрать Яндекс Музыку. Первая команда запускает закрытый плеер. Управление зависит от доступности кнопок в интерфейсе плеера. Если кнопка не найдена, XDock покажет окно плеера.
+- История буфера включается отдельно. Она хранит до 15 текстов в памяти до выхода или отключения. XDock пропускает файлы и помеченные конфиденциальные данные. Обычный текст может содержать пароли. Клик по записи копирует её.
+- Меню «Копии» позволяет перенести настройки панели в JSON. В файле есть локальные пути и город. История буфера, её переключатель, системные разрешения, запуск при входе и параметры Sparkle остаются на устройстве. XDock сохраняет копию при первом запуске новой версии поверх старой, перед импортом и перед следующей установкой через Sparkle.
+
+### Разрешения
 
 Откройте **Настройки XDock → Доступ**. Теперь видно, какие разрешения были у предыдущей версии и что осталось доступно при первом запуске новой. Результат сравнения хранится на Mac. Если вы вернёте доступ вручную, исходный результат проверки сохранится.
 
@@ -64,7 +73,7 @@
 <details>
 <summary><strong>Как вернуть стандартный Dock?</strong></summary>
 
-Снимите флажок «Заменять Dock» и нажмите «Применить» или завершите XDock через строку меню. XDock восстановит параметры автоскрытия. После аварийного завершения откройте XDock и выйдите через меню. Если приложение не запускается, вернуть видимую панель можно в Терминале.
+Снимите флажок «Заменять Dock» и нажмите «Применить» или завершите XDock через строку меню. XDock восстановит параметры автоскрытия. При аварийном завершении их восстанавливает отдельный процесс XDockRecovery. Если он тоже завершился, откройте XDock и выйдите через меню. Если приложение не запускается, вернуть видимую панель можно в Терминале.
 
 ```sh
 defaults write com.apple.dock autohide -bool false
@@ -80,9 +89,10 @@ killall Dock
 Проект использует SwiftUI и AppKit. Проверено на Apple Silicon с Swift 6.4 и SDK macOS 27.2. Установите Apple Command Line Tools. Для загрузки Sparkle 2.11.1 нужен интернет.
 
 ```sh
-git clone --branch v0.3.2 --depth 1 https://github.com/akro63/XDock.git
+git clone --branch v0.4.0 --depth 1 https://github.com/akro63/XDock.git
 cd XDock
 ./check.sh
+bash Tests/run.sh
 open build
 ```
 

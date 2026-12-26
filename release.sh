@@ -15,7 +15,7 @@ out=$(mktemp -d "$PWD/build/release.XXXXXX")
 ./build.sh "$out"
 app="$out/XDock.app"
 fw="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
-for nested in "$fw"/XPCServices/*.xpc "$fw/Autoupdate" "$fw/Updater.app" "$app/Contents/Frameworks/Sparkle.framework" "$app"; do
+for nested in "$app/Contents/Helpers/XDockRecovery" "$fw"/XPCServices/*.xpc "$fw/Autoupdate" "$fw/Updater.app" "$app/Contents/Frameworks/Sparkle.framework" "$app"; do
   codesign --force --options runtime --timestamp --sign "$identity" "$nested"
 done
 codesign --verify --deep --strict --verbose=2 "$app"

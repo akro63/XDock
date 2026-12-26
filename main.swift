@@ -8,7 +8,10 @@ import SwiftUI
 let prefs = UserDefaults.standard
 let ws = NSWorkspace.shared
 let home = FileManager.default.homeDirectoryForCurrentUser
-let dockDomain = "com.apple.dock"
+let dockDomain =
+  Bundle.main.bundleIdentifier == "io.github.akro63.XDock"
+  ? "com.apple.dock" : (Bundle.main.bundleIdentifier ?? "test") + ".DockFixture"
+var guardedDock = false
 
 func run(_ executable: String, _ args: [String]) -> String {
   let p = Process()
@@ -37,6 +40,7 @@ func pinned() -> [String] {
 
 // Save only the native Dock values that XDock owns.
 func replaceDock(_ enabled: Bool) {
+  let enabled = enabled && guardedDock
   let old = prefs.dictionary(forKey: "original")
   if enabled == (old != nil) { return }
   let keys = ["autohide", "autohide-delay"]
@@ -54,7 +58,7 @@ func replaceDock(_ enabled: Bool) {
     prefs.removeObject(forKey: "original")
     prefs.synchronize()
   }
-  _ = run("/usr/bin/killall", ["-u", NSUserName(), "Dock"])
+  if dockDomain == "com.apple.dock" { _ = run("/usr/bin/killall", ["-u", NSUserName(), "Dock"]) }
 }
 
 // Keep the first observation across restarts. A later manual grant must not
@@ -101,6 +105,10 @@ func updateAccess() {
   }
 }
 func media(_ code: Int) {
+  if m.yandex {
+    yandexMedia(code)
+    return
+  }
   if !CGPreflightPostEventAccess() {
     CGRequestPostEventAccess()
     return
@@ -227,6 +235,18 @@ final class Model: ObservableObject {
   @Published var duration = prefs.object(forKey: "duration") as? Double ?? 0.18
   @Published var theme = prefs.integer(forKey: "theme")
   @Published var city = prefs.string(forKey: "city") ?? ""
+  @Published var groups =
+    (try? JSONDecoder().decode(
+      [String: StackFolder].self, from: prefs.data(forKey: "groups") ?? Data())) ?? [:]
+  @Published var yandex = prefs.bool(forKey: "yandex")
+  @Published var clipboard = prefs.bool(forKey: "clipboard") {
+    didSet {
+      history.reset(clipboard)
+      prefs.set(clipboard, forKey: "clipboard")
+    }
+  }
+  @Published var opacity = prefs.object(forKey: "opacity") as? Double ?? 0.55
+  @Published var conditions = ""
   @Published var weather = "—"
   @Published var values = ["—", "—", "—", "—", "—"]
   @Published var now = Date()
@@ -239,13 +259,19 @@ final class Model: ObservableObject {
       "paths": paths as Any, "flags": flags, "size": size, "zoom": zoom, "duration": duration,
       "theme": theme, "city": city,
     ] { prefs.set(v, forKey: k) }
+    prefs.set(try? JSONEncoder().encode(groups), forKey: "groups")
+    prefs.set(yandex, forKey: "yandex")
+    prefs.set(opacity, forKey: "opacity")
+    apps()
     update()
   }
   func apps() {
     let apps = ws.runningApplications.filter { $0.activationPolicy == .regular }
     let ids = Set(apps.compactMap { $0.bundleIdentifier })
     if ids != active { active = ids }
-    let pinnedIDs = paths.compactMap { Bundle(path: $0)?.bundleIdentifier }
+    let pinnedIDs = (paths + groups.values.flatMap { $0.items }).compactMap {
+      Bundle(path: $0)?.bundleIdentifier
+    }
     let rest = apps.filter {
       !pinnedIDs.contains($0.bundleIdentifier ?? "") && $0.bundleIdentifier != "com.apple.finder"
     }.compactMap { $0.bundleURL?.path }
@@ -255,13 +281,18 @@ final class Model: ObservableObject {
     guard flags[2], !city.isEmpty else { return }
     let name = city
     let url = URL(string: "https://wttr.in")!.appendingPathComponent(name).appending(queryItems: [
-      URLQueryItem(name: "format", value: "%t")
+      URLQueryItem(name: "format", value: "%t|%C · Ветер %w · Влажность %h"),
+      URLQueryItem(name: "lang", value: "ru"),
     ])
     URLSession.shared.dataTask(with: url) { data, resp, _ in
       let s = String(decoding: data ?? Data(), as: UTF8.self).trimmingCharacters(
         in: .whitespacesAndNewlines)
       DispatchQueue.main.async {
-        if name == self.city { self.weather = s.contains("°") && s.count < 12 ? s : "—" }
+        if name == self.city {
+          let parts = s.components(separatedBy: "|")
+          self.weather = parts[0].contains("°") && parts[0].count < 12 ? parts[0] : "—"
+          self.conditions = parts.count == 2 ? String(parts[1].prefix(96)) : ""
+        }
       }
     }.resume()
   }
@@ -281,7 +312,7 @@ var settings: NSWindow?
 func showSettings() {
   if settings == nil {
     let w = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 510, height: 550),
+      contentRect: NSRect(x: 0, y: 0, width: 560, height: 620),
       styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     w.title = "XDock"
     w.isReleasedWhenClosed = false
@@ -310,6 +341,19 @@ struct Options: View {
           Picker("Акцент", selection: $model.theme) {
             ForEach(0..<4) { i in Text(labels[i]).tag(i) }
           }.pickerStyle(.segmented)
+          HStack {
+            ForEach(0..<4) { i in
+              Button {
+                model.theme = i
+                model.opacity = [0.55, 0.36, 0.68, 0.78][i]
+                model.zoom = [1.24, 1.14, 1.32, 1.2][i]
+              } label: {
+                Label(["Север", "Бриз", "Сумерки", "Закат"][i], systemImage: "circle.fill")
+                  .foregroundStyle(themes[i])
+              }
+            }
+          }
+          Slider(value: $model.opacity, in: 0.15...0.92) { Text("Плотность стекла") }
           Slider(value: $model.size, in: 30...54, step: 1) { Text("Иконки  \(Int(model.size))") }
           Slider(value: $model.zoom, in: 1...1.5) { Text("Увеличение") }
           Slider(value: $model.duration, in: 0.08...0.45) { Text("Длительность") }
@@ -322,6 +366,14 @@ struct Options: View {
         }.formStyle(.grouped).tabItem { Label("Стиль", systemImage: "paintpalette") }
         Form {
           ForEach(1..<6) { i in Toggle(switches[i], isOn: $model.flags[i]) }
+          Picker("Плеер", selection: $model.yandex) {
+            Text("Системный").tag(false)
+            Text("Яндекс Музыка").tag(true)
+          }
+          Toggle("История буфера обмена", isOn: $model.clipboard)
+          Text(
+            "Последние 15 текстов хранятся в памяти до выхода или отключения. Немаркированные пароли тоже могут попасть в историю."
+          ).font(.caption)
           TextField("Город", text: $model.city)
           Text(
             "При включённой погоде название города передаётся wttr.in. Для миниатюр нужна запись экрана, для медиаклавиш — управление Mac."
@@ -384,7 +436,10 @@ struct Options: View {
             ForEach(model.paths.indices, id: \.self) { i in
               HStack {
                 let path = model.paths.indices.contains(i) ? model.paths[i] : ""
-                Text(path == "|" ? "Разделитель" : FileManager.default.displayName(atPath: path))
+                Text(
+                  path == "|"
+                    ? "Разделитель"
+                    : model.groups[path]?.name ?? FileManager.default.displayName(atPath: path))
                 Spacer()
                 Button("↑") {
                   model.paths.swapAt(i, i - 1)
@@ -395,6 +450,7 @@ struct Options: View {
                   model.save()
                 }.disabled(i + 1 == model.paths.count)
                 Button("−") {
+                  model.groups.removeValue(forKey: model.paths[i])
                   model.paths.remove(at: i)
                   model.save()
                 }
@@ -412,6 +468,15 @@ struct Options: View {
       }
       HStack {
         Button("Завершить XDock") { NSApp.terminate(nil) }
+        Menu("Копии") {
+          Button("Экспорт…") { model.transfer(false) }
+          Button("Импорт…") { model.transfer(true) }
+          Button("Показать копии") {
+            try? FileManager.default.createDirectory(
+              at: backupFolder, withIntermediateDirectories: true)
+            ws.open(backupFolder)
+          }
+        }
         Spacer()
         Button("Применить") {
           model.save()
@@ -419,7 +484,7 @@ struct Options: View {
           settings?.orderOut(nil)
         }.keyboardShortcut(.defaultAction)
       }
-    }.padding(20).frame(width: 510, height: 550).tint(model.accent).preferredColorScheme(.dark)
+    }.padding(20).frame(width: 560, height: 620).tint(model.accent).preferredColorScheme(.dark)
   }
 }
 
@@ -496,6 +561,7 @@ struct AppTile: View {
   let path: String
   let size: Double
   let live: Bool
+  var slot: Int? = nil
   @StateObject private var hover = Hover()
   var hovered: Bool { hover.value }
   var body: some View {
@@ -506,7 +572,11 @@ struct AppTile: View {
       Image(nsImage: ws.icon(forFile: path)).resizable().frame(width: size, height: size)
         .scaleEffect(hovered ? m.zoom : 1).offset(y: hovered ? -5 : 0)
         .overlay(alignment: .bottom) {
-          if live { Capsule().fill(m.accent).frame(width: 10, height: 3).offset(y: 4) }
+          if live {
+            Capsule().fill(themes[ident.utf8.reduce(0) { ($0 + Int($1)) % themes.count }]).frame(
+              width: 10, height: 3
+            ).offset(y: 4)
+          }
         }
         .animation(.spring(duration: m.duration, bounce: 0.22), value: hovered)
     }.buttonStyle(.plain).help(FileManager.default.displayName(atPath: path))
@@ -515,6 +585,17 @@ struct AppTile: View {
         if inside { preview.request(ident) } else { preview.close() }
       }
       .contextMenu {
+        if let slot {
+          Menu("Объединить с…") {
+            ForEach(m.paths.indices, id: \.self) { i in
+              if i != slot && m.paths[i] != "|" {
+                Button(
+                  m.groups[m.paths[i]]?.name ?? FileManager.default.displayName(atPath: m.paths[i])
+                ) { m.group(slot, i) }
+              }
+            }
+          }
+        }
         Button("Показать в Finder") { ws.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
         if !m.paths.contains(path) {
           Button("Закрепить") {
@@ -531,6 +612,7 @@ struct AppTile: View {
   }
 }
 struct Bar: View {
+  @StateObject private var wave = Wave()
   @ObservedObject var model: Model
   var line: some View {
     Capsule().fill(.white.opacity(0.23)).frame(width: 1, height: 30).padding(.horizontal, 4)
@@ -558,7 +640,7 @@ struct Bar: View {
       tile("/System/Library/CoreServices/Finder.app")
       ForEach(model.paths.indices, id: \.self) { i in
         let p = model.paths[i]
-        if p == "|" { line } else { tile(p) }
+        if p == "|" { line } else { Pin(i: i, path: p, wave: wave) }
       }
       if model.flags[6] && !model.extra.isEmpty {
         line
@@ -571,7 +653,8 @@ struct Bar: View {
           control("playpause.fill", "Пауза или воспроизведение") { media(16) }
           control("forward.fill", "Следующий") { media(17) }
         }.padding(.horizontal, 5).padding(.vertical, 4).background(
-          .white.opacity(0.09), in: Capsule())
+          .white.opacity(0.09), in: Capsule()
+        ).card(4)
       }
       if model.flags[3] {
         Button {
@@ -585,10 +668,9 @@ struct Bar: View {
             metric("thermometer.medium", model.values[4], .orange)
           }.padding(.horizontal, 10).frame(height: 44).background(
             .black.opacity(0.34), in: RoundedRectangle(cornerRadius: 15))
-        }.buttonStyle(.plain).help(
-          "Процессор, память, сеть, заряд, температура АКБ или нагрев системы")
+        }.buttonStyle(.plain).card(3)
       }
-      if model.flags[2] { metric("cloud.sun.fill", model.weather, .yellow) }
+      if model.flags[2] { metric("cloud.sun.fill", model.weather, .yellow).card(2) }
       if model.flags[1] {
         Button {
           ws.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
@@ -601,24 +683,34 @@ struct Bar: View {
               .system(size: 10, weight: .medium)
             ).foregroundStyle(model.accent)
           }.frame(width: 70)
-        }.buttonStyle(.plain).help("Календарь")
+        }.buttonStyle(.plain).card(1)
       }
       line
+      if model.clipboard { control("clipboard", "Буфер обмена") { history.menu() } }
       control("folder.fill", "Загрузки") { ws.open(home.appendingPathComponent("Downloads")) }
         .foregroundStyle(model.accent)
       control("trash", "Корзина") { ws.open(URL(string: "trash://")!) }
       control("slider.horizontal.3", "Настройки XDock") { showSettings() }
     }.foregroundStyle(.white).padding(.horizontal, 16).frame(height: model.size + 26)
-      .background(model.accent.opacity(0.08), in: Capsule())
-      .background(Color(red: 0.015, green: 0.055, blue: 0.10).opacity(0.69), in: Capsule())
-      .glassEffect(.regular, in: Capsule())
+      .background(
+        LinearGradient(
+          colors: [model.accent.opacity(0.21), .white.opacity(0.04), model.accent.opacity(0.1)],
+          startPoint: .topLeading, endPoint: .bottomTrailing), in: Capsule()
+      )
+      .background(Color(red: 0.015, green: 0.055, blue: 0.10).opacity(model.opacity), in: Capsule())
+      .glassEffect(.clear, in: Capsule())
       .overlay(Capsule().stroke(.white.opacity(0.23), lineWidth: 1))
       .fixedSize().padding(.vertical, 16).padding(.horizontal, 3)
       .environment(\.locale, Locale(identifier: "ru_RU")).preferredColorScheme(.dark)
   }
 }
 
-final class Agent: NSObject, NSApplicationDelegate {
+final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+  func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) {
+    do { try m.backup("before-update") } catch {
+      NSLog("Backup failed %@", error.localizedDescription)
+    }
+  }
   private var updater: SPUStandardUpdaterController!
   @objc func checkUpdates() { updater.checkForUpdates(nil) }
   @objc func toggleUpdates(_ item: NSMenuItem) {
@@ -641,10 +733,17 @@ final class Agent: NSObject, NSApplicationDelegate {
     {
       exit(0)
     }
-    status.button?.image = NSImage(
-      systemSymbolName: "dock.rectangle", accessibilityDescription: "XDock")
+    status.button?.image = statusLogo()
+    status.button?.toolTip = "XDock"
+    if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+      prefs.string(forKey: "checkedAccessBuild") != build, prefs.object(forKey: "paths") != nil
+    {
+      try? m.backup("startup")
+    }
+    guardedDock = startRecovery()
+    history.reset(m.clipboard)
     updater = SPUStandardUpdaterController(
-      startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+      startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
     let menu = NSMenu()
     for (title, action) in [
       ("Настройки XDock…", #selector(options)), ("Показать панель", #selector(reveal)),
@@ -672,7 +771,7 @@ final class Agent: NSObject, NSApplicationDelegate {
     panel.becomesKeyOnlyIfNeeded = true
     if prefs.object(forKey: "paths") == nil { prefs.set(m.paths, forKey: "paths") }
     m.apps()
-    m.values = metrics.sample()
+    if m.flags[3] { m.values = metrics.sample() }
     m.update = { [weak self] in
       replaceDock(m.flags[7])
       self?.rebuild()
@@ -711,12 +810,21 @@ final class Agent: NSObject, NSApplicationDelegate {
     Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { _ in m.forecast() }
     Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
       guard let self else { return }
-      updateAccess()
-      let prior = m.extra
-      m.apps()
-      m.now = Date()
-      if prior != m.extra && m.flags[6] { self.rebuild() }
+      if settings?.isVisible == true { updateAccess() }
+      if m.clipboard { history.read(.general) }
+      guard self.shown else { return }
+      if m.flags[1] { m.now = Date() }
       if m.flags[3] { m.values = self.metrics.sample() }
+    }
+    for event in [
+      NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+    ] {
+      ws.notificationCenter.addObserver(forName: event, object: nil, queue: .main) {
+        [weak self] _ in
+        let prior = m.extra
+        m.apps()
+        if prior != m.extra && m.flags[6] { self?.rebuild() }
+      }
     }
     Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in self?.tick() }
   }
@@ -747,8 +855,13 @@ final class Agent: NSObject, NSApplicationDelegate {
     showSettings()
     return true
   }
-  func applicationWillTerminate(_ n: Notification) { replaceDock(false) }
+  func applicationWillTerminate(_ n: Notification) {
+    updateAccess()
+    replaceDock(false)
+    pipeToRecovery.fileHandleForWriting.closeFile()
+  }
   func tick() {
+    if shown && !m.flags[0] { return }
     let point = NSEvent.mouseLocation
     let inside =
       point.x >= target.minX && point.x <= target.maxX && point.y >= target.minY + 9
@@ -757,7 +870,12 @@ final class Agent: NSObject, NSApplicationDelegate {
     let want = !m.flags[0] || Date() < until || Date().timeIntervalSince(last) < 0.42
     guard want != shown else { return }
     shown = want
-    if !shown { preview.close() }
+    if !shown {
+      preview.close()
+    } else {
+      m.now = Date()
+      if m.flags[3] { m.values = metrics.sample() }
+    }
     NSAnimationContext.runAnimationGroup { ctx in
       ctx.duration = m.duration
       panel.animator().setFrame(
