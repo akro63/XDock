@@ -57,6 +57,37 @@ func replaceDock(_ enabled: Bool) {
   _ = run("/usr/bin/killall", ["-u", NSUserName(), "Dock"])
 }
 
+// Keep the first observation across restarts. A later manual grant must not
+// change the outcome of an earlier update.
+func recordAccessTransition() {
+  guard let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+    prefs.string(forKey: "checkedAccessBuild") != build
+  else { return }
+  if let screen = prefs.object(forKey: "canCapture") as? Bool,
+    let control = prefs.object(forKey: "canControl") as? Bool
+  {
+    prefs.set(
+      [
+        "beforeScreen": screen, "beforeControl": control,
+        "afterScreen": CGPreflightScreenCaptureAccess(),
+        "afterControl": CGPreflightPostEventAccess(),
+      ], forKey: "accessAtUpdate")
+  } else {
+    prefs.removeObject(forKey: "accessAtUpdate")
+  }
+  prefs.set(build, forKey: "checkedAccessBuild")
+}
+
+func accessChange(_ before: Bool?, _ after: Bool?) -> String {
+  switch (before, after) {
+  case (true, true): return "Доступ сохранился"
+  case (true, false): return "Доступ потерян"
+  case (false, true): return "Доступ появился"
+  case (false, false): return "Доступа не было"
+  default: return "Нет данных"
+  }
+}
+
 func updateAccess() {
   let capture = CGPreflightScreenCaptureAccess()
   let media = CGPreflightPostEventAccess()
@@ -303,6 +334,15 @@ struct Options: View {
           }
         }.formStyle(.grouped).tabItem { Label("Виджеты", systemImage: "square.grid.2x2") }
         Form {
+          if let result = prefs.dictionary(forKey: "accessAtUpdate") as? [String: Bool] {
+            Section("При первом запуске этой версии") {
+              LabeledContent(
+                "Запись экрана", value: accessChange(result["beforeScreen"], result["afterScreen"]))
+              LabeledContent(
+                "Медиаклавиши", value: accessChange(result["beforeControl"], result["afterControl"])
+              )
+            }
+          }
           Section("Миниатюры окон") {
             Text(
               model.screenAllowed
@@ -642,6 +682,7 @@ final class Agent: NSObject, NSApplicationDelegate {
     panel.orderFrontRegardless()
     replaceDock(m.flags[7])
     m.forecast()
+    recordAccessTransition()
     let lostScreen = prefs.bool(forKey: "canCapture") && !CGPreflightScreenCaptureAccess()
     let lostMedia = prefs.bool(forKey: "canControl") && !CGPreflightPostEventAccess()
     updateAccess()
