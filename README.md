@@ -3,17 +3,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.1"><img alt="Версия 0.4.1" src="https://img.shields.io/badge/XDock-0.4.1-65e5ff?style=flat-square&labelColor=10233b"></a>
+  <a href="https://github.com/akro63/XDock/releases/tag/v0.4.2"><img alt="Версия 0.4.2" src="https://img.shields.io/badge/XDock-0.4.2-65e5ff?style=flat-square&labelColor=10233b"></a>
   <img alt="macOS 27 и новее" src="https://img.shields.io/badge/macOS-27%2B-b6ccff?style=flat-square&logo=apple&labelColor=10233b">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple-Silicon-8cebd6?style=flat-square&labelColor=10233b">
   <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-ccbcff?style=flat-square&labelColor=10233b"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.1/XDock.pkg">Скачать XDock.pkg</a></strong> ·
-  <a href="https://github.com/akro63/XDock/releases/download/v0.4.1/SHA256SUMS">SHA-256</a> ·
+  <strong><a href="https://github.com/akro63/XDock/releases/download/v0.4.2/XDock.pkg">Скачать XDock.pkg</a></strong> ·
+  <a href="https://github.com/akro63/XDock/releases/download/v0.4.2/SHA256SUMS">SHA-256</a> ·
   <a href="https://github.com/akro63/XDock/releases">Все версии</a> ·
   <a href="https://github.com/akro63/XDock/issues">Сообщить об ошибке</a>
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md">История версий</a> ·
+  <a href="docs/operations.md">Сборка и откат</a> ·
+  <a href="Tests/release.sh">Проверка артефактов</a> ·
+  <a href="Release.md">Подпись Apple</a>
 </p>
 
 **XDock** заменяет стандартный Dock на Mac. При первом запуске он переносит закреплённые приложения. Подведите курсор к нижнему краю экрана, чтобы увидеть панель. Нажмите на ползунки справа, чтобы настроить её под себя.
@@ -34,10 +41,16 @@
 ## Установка
 
 1. Завершите другие приложения для замены Dock. Если XDock уже установлен, выберите **Проверить обновления…** в меню XDock.
-2. Для первой установки откройте [XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.4.1/XDock.pkg) и следуйте подсказкам. Запустите XDock из «Программ».
+2. Для первой установки откройте [XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.4.2/XDock.pkg) и следуйте подсказкам. Запустите XDock из «Программ».
 3. В настройках выберите **Стиль**, чтобы изменить вид панели и включить запуск при входе. В разделе **Панель** расставьте ярлыки и разделители. Нажмите **Применить**.
 
-### Что нового в 0.4.1
+## Галерея окон в 0.4.2
+
+Задержите курсор над приложением и переведите его на карточку. Если окон много, прокрутите галерею горизонтально. Нажмите на снимок для перехода к окну или на × для закрытия. Кнопка появляется только для сопоставленных окон. Если точный выбор недоступен, клик активирует приложение.
+
+Для свёрнутого окна XDock может показать последний снимок из памяти. Значок приложения заменяет недоступный снимок. Кеш очищается при отключении предпросмотра или завершении приложения.
+
+### Диагностика
 
 В **Настройки XDock → Диагностика** откройте тест Finder. Оставьте хотя бы одно окно Finder развёрнутым на текущем рабочем столе. Миниатюра показывается пять секунд. Для обычного предпросмотра задержите курсор над иконкой. При переходе между иконками запоздалый выход курсора больше не закрывает соседнюю карточку.
 
@@ -60,7 +73,7 @@
 
 | Функция | Что требуется |
 | --- | --- |
-| Миниатюры окон | Разрешение на запись экрана. XDock обрабатывает изображение в памяти и показывает первое видимое окно приложения. |
+| Миниатюры окон | Разрешение на запись экрана. Для выбора и закрытия отдельных окон нужен универсальный доступ. Снимки хранятся в памяти. |
 | Медиаклавиши | Управление устройством и доступ к данным. Это широкое системное разрешение. Включайте его, только если хотите управлять плеером через XDock. |
 | Погода | При включении виджета XDock отправляет название города сервису [wttr.in](https://wttr.in) при запуске, применении настроек и раз в 30 минут. |
 
@@ -74,7 +87,7 @@
 <details>
 <summary><strong>Как работают обновления?</strong></summary>
 
-С версии 0.3.0 [Sparkle](https://sparkle-project.org/) раз в сутки проверяет GitHub и загружает новые сборки. Перед установкой проверяются подписи ленты и архива. Обновление может завершиться при выходе из приложения. Автоматическую проверку и загрузку можно отключить в меню XDock.
+С 0.4.2 проверка через [Sparkle](https://sparkle-project.org/) запускается вручную. Для регулярной проверки включите «Проверять обновления в фоне» в меню XDock. Установка требует подтверждения. Подписи ленты и ZIP проверяются до установки. При смене локальной подписи macOS может показать предупреждение об изменении приложений.
 
 </details>
 
@@ -97,10 +110,9 @@ killall Dock
 Проект использует SwiftUI и AppKit. Проверено на Apple Silicon с Swift 6.4 и SDK macOS 27.2. Установите Apple Command Line Tools. Для загрузки Sparkle 2.11.1 нужен интернет.
 
 ```sh
-git clone --branch v0.4.1 --depth 1 https://github.com/akro63/XDock.git
+git clone --branch v0.4.2 --depth 1 https://github.com/akro63/XDock.git
 cd XDock
-./check.sh
-bash Tests/run.sh
+make check
 open build
 ```
 
