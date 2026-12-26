@@ -1,3 +1,5 @@
+<p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
+
 <p align="center">
   <img src="docs/xdock.png" width="100%" alt="XDock — демонстрация панели с приложениями, управлением музыкой, системными показателями и часами">
 </p>
