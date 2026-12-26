@@ -175,59 +175,99 @@ final class History {
 }
 let history = History()
 let yandexID = "ru.yandex.desktop.music"
+final class Checks: ObservableObject {
+  @Published var previewStatus = "Наведите курсор на значок открытого приложения."
+  @Published var playerStatus = "Команд ещё не было."
+}
+let checks = Checks()
+func playerKey(_ code: Int) -> (CGKeyCode, String)? {
+  switch code {
+  case 16: return (40, "K")
+  case 17: return (45, "N")
+  case 18: return (35, "P")
+  default: return nil
+  }
+}
 func yandexMedia(_ code: Int) {
+  guard let (key, name) = playerKey(code) else { return }
   guard let player = NSRunningApplication.runningApplications(withBundleIdentifier: yandexID).first
   else {
-    if let url = ws.urlForApplication(withBundleIdentifier: yandexID) {
-      ws.open(url)
-    } else {
-      NSSound.beep()
+    guard let url = ws.urlForApplication(withBundleIdentifier: yandexID) else {
+      checks.playerStatus = "Яндекс Музыка не установлена."
+      return
     }
+    checks.playerStatus =
+      ws.open(url) ? "Плеер запускается. Повторите команду." : "Не удалось открыть плеер."
     return
   }
-  guard CGPreflightPostEventAccess() else {
-    CGRequestPostEventAccess()
+  guard CGPreflightPostEventAccess(), AXIsProcessTrusted() else {
+    checks.playerStatus = "Откройте «Доступ» и разрешите управление Mac."
     return
   }
-  let pid = player.processIdentifier
-  DispatchQueue.global(qos: .userInitiated).async {
-    let app = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(app, 0.3)
-    func attr(_ node: AXUIElement, _ key: String) -> AnyObject? {
-      var value: CFTypeRef?
-      AXUIElementCopyAttributeValue(node, key as CFString, &value)
-      return value
+  let app = AXUIElementCreateApplication(player.processIdentifier)
+  AXUIElementSetMessagingTimeout(app, 0.12)
+  func attribute(_ node: AXUIElement, _ key: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    AXUIElementCopyAttributeValue(node, key as CFString, &value)
+    return value
+  }
+  if let focus = attribute(app, kAXFocusedUIElementAttribute),
+    CFGetTypeID(focus) == AXUIElementGetTypeID()
+  {
+    let node = focus as! AXUIElement
+    if let role = attribute(node, kAXRoleAttribute) as? String,
+      ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role)
+    {
+      checks.playerStatus = "Выйдите из поля ввода Яндекс Музыки и повторите."
+      return
     }
-    let names =
-      code == 16
-      ? ["пауза", "воспроизвести", "играть", "play", "pause"]
-      : code == 17
-        ? ["следующий трек", "следующий", "next track", "next"]
-        : ["предыдущий трек", "предыдущий", "previous track", "previous"]
-    var queue = [app]
-    let until = Date().addingTimeInterval(1)
-    for _ in 0..<600 {
-      guard !queue.isEmpty, Date() < until else { break }
-      let node = queue.removeFirst()
-      let role = attr(node, kAXRoleAttribute) as? String
-      if role == "AXButton" || role == "AXMenuItem" {
-        let values = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].compactMap {
-          attr(node, $0) as? String
+  }
+  guard !player.isTerminated,
+    let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),
+    let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
+  else {
+    checks.playerStatus = "Не удалось создать команду."
+    return
+  }
+  down.flags = []
+  up.flags = []
+  down.postToPid(player.processIdentifier)
+  up.postToPid(player.processIdentifier)
+  checks.playerStatus = "Клавиша " + name + " отправлена в Яндекс Музыку. Проверьте реакцию плеера."
+}
+struct Diagnostics: View {
+  @ObservedObject var state = checks
+  @ObservedObject var model: Model
+  var body: some View {
+    Form {
+      Section("Миниатюры окон") {
+        Text(model.screenAllowed ? "Запись экрана разрешена" : "Нет доступа к записи экрана")
+        Text(state.previewStatus)
+        Button("Показать окно Finder на 5 секунд") {
+          preview.request("com.apple.finder", test: true)
         }
-        if values.contains(where: { names.contains($0.lowercased()) }),
-          AXUIElementPerformAction(node, kAXPressAction as CFString) == .success
-        {
-          return
+        Text("Откройте окно Finder на текущем рабочем столе перед проверкой.").font(.caption)
+      }
+      Section("Яндекс Музыка") {
+        Text(
+          model.mediaAllowed && AXIsProcessTrusted()
+            ? "Управление разрешено" : "Проверьте универсальный доступ")
+        Text(model.yandex ? "Выбран плеер Яндекс Музыка" : "На панели выбран системный плеер")
+        Text(state.playerStatus)
+        HStack {
+          Button("Назад") { yandexMedia(18) }
+          Button("Пауза / старт") { yandexMedia(16) }
+          Button("Далее") { yandexMedia(17) }
         }
+        Text(
+          "Тестовые кнопки обращаются только к Яндекс Музыке. Если команда не сработала, откройте окно плеера и выйдите из поиска."
+        ).font(.caption)
       }
-      if let children = attr(node, kAXChildrenAttribute) as? [AXUIElement] {
-        queue.append(contentsOf: children.prefix(600))
+      Button("Обновить статус доступа") {
+        updateAccess()
+        state.objectWillChange.send()
       }
-    }
-    DispatchQueue.main.async {
-      player.activate()
-      NSSound.beep()
-    }
+    }.formStyle(.grouped)
   }
 }
 func statusLogo() -> NSImage {
@@ -313,8 +353,12 @@ struct WidgetCard: View {
 extension View {
   func card(_ kind: Int) -> some View {
     onHover { inside in
-      preview.close()
-      guard inside else { return }
+      let owner = "widget-" + String(kind)
+      guard inside else {
+        preview.leave(owner)
+        return
+      }
+      preview.begin(owner)
       let task = DispatchWorkItem {
         guard let screen = NSScreen.screens.first else { return }
         let host = NSHostingView(rootView: WidgetCard(model: m, kind: kind))

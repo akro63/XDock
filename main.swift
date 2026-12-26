@@ -465,6 +465,7 @@ struct Options: View {
             }
           }
         }.padding().tabItem { Label("Панель", systemImage: "dock.rectangle") }
+        Diagnostics(model: model).tabItem { Label("Диагностика", systemImage: "stethoscope") }
       }
       HStack {
         Button("Завершить XDock") { NSApp.terminate(nil) }
@@ -491,67 +492,119 @@ struct Options: View {
 final class Preview {
   var panel: NSPanel?
   var pending: DispatchWorkItem?
+  var dismissal: DispatchWorkItem?
+  var owner: String?
+  var testing = false
   func close() {
     pending?.cancel()
+    dismissal?.cancel()
     panel?.orderOut(nil)
     panel = nil
+    owner = nil
+    testing = false
   }
-  func request(_ id: String) {
+  func begin(_ id: String) {
     close()
-    guard m.flags[5],
+    owner = id
+  }
+  func leave(_ id: String) {
+    guard owner == id, !testing else { return }
+    dismissal?.cancel()
+    let job = DispatchWorkItem { [weak self] in if self?.owner == id { self?.close() } }
+    dismissal = job
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: job)
+  }
+  func request(_ id: String, test: Bool = false) {
+    begin(id)
+    testing = test
+    guard test || m.flags[5] else {
+      checks.previewStatus = "Включите предпросмотр во вкладке «Виджеты»."
+      return
+    }
+    guard !id.isEmpty,
       let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first
-    else { return }
+    else {
+      checks.previewStatus = "Приложение не запущено."
+      return
+    }
     let job = DispatchWorkItem { [weak self] in
-      guard let self, CGPreflightScreenCaptureAccess(),
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
-          as? [[String: Any]],
-        let item = list.first(where: {
-          $0[kCGWindowOwnerPID as String] as? Int32 == app.processIdentifier
-            && $0[kCGWindowLayer as String] as? Int == 0
-        }), let number = item[kCGWindowNumber as String] as? Int
-      else { return }
-      let current = self.pending
+      guard let self, let current = self.pending else { return }
+      guard CGPreflightScreenCaptureAccess() else {
+        checks.previewStatus = "Нет доступа к записи экрана."
+        return
+      }
+      let anchor = test ? agent.target.midX : NSEvent.mouseLocation.x
       Task { @MainActor in
-        guard
-          let content = try? await SCShareableContent.excludingDesktopWindows(
-            true, onScreenWindowsOnly: true),
-          let window = content.windows.first(where: {
-            Int($0.windowID) == number && $0.owningApplication?.processID == app.processIdentifier
-          }),
-          current?.isCancelled == false
-        else { return }
-        let config = SCStreamConfiguration()
-        config.width = 500
-        config.height = max(
-          1, min(1200, Int(500 * window.frame.height / max(1, window.frame.width))))
-        config.showsCursor = false
-        let filter = SCContentFilter(desktopIndependentWindow: window)
-        guard
-          let captured = try? await SCScreenshotManager.captureImage(
-            contentFilter: filter, configuration: config),
-          current?.isCancelled == false, let screen = NSScreen.screens.first
-        else { return }
-        let img = NSImage(cgImage: captured, size: .zero)
-        prefs.set(Date(), forKey: "lastPreview")
-        let rect = NSRect(
-          x: min(max(screen.frame.minX, NSEvent.mouseLocation.x - 125), screen.frame.maxX - 250),
-          y: screen.frame.minY + 100, width: 250, height: 156)
-        let w = NSPanel(
-          contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-          defer: false)
-        w.isOpaque = false
-        w.backgroundColor = .clear
-        w.level = .popUpMenu
-        w.ignoresMouseEvents = true
-        w.contentView = NSHostingView(
-          rootView: Image(nsImage: img).resizable().scaledToFit().frame(width: 250, height: 156)
-            .background(.black.opacity(0.7)).clipShape(RoundedRectangle(cornerRadius: 14)))
-        w.orderFrontRegardless()
-        self.panel = w
+        do {
+          let content = try await SCShareableContent.excludingDesktopWindows(
+            true, onScreenWindowsOnly: true)
+          guard !current.isCancelled else { return }
+          let candidates = content.windows.filter {
+            $0.owningApplication?.processID == app.processIdentifier && $0.windowLayer == 0
+              && $0.frame.width > 60 && $0.frame.height > 40
+          }
+          let list =
+            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+            as? [[String: Any]] ?? []
+          let order = list.compactMap { $0[kCGWindowNumber as String] as? UInt32 }
+          guard
+            let window = order.compactMap({ id in candidates.first { $0.windowID == id } }).first
+              ?? candidates.first
+          else {
+            checks.previewStatus = "Нет видимого окна. Разверните окно на текущем рабочем столе."
+            return
+          }
+          let config = SCStreamConfiguration()
+          let scale = min(640 / window.frame.width, 360 / window.frame.height)
+          config.width = max(1, Int(window.frame.width * scale))
+          config.height = max(1, Int(window.frame.height * scale))
+          config.showsCursor = false
+          let filter = SCContentFilter(desktopIndependentWindow: window)
+          let captured = try await SCScreenshotManager.captureImage(
+            contentFilter: filter, configuration: config)
+          guard !current.isCancelled, let screen = agent.panel.screen ?? NSScreen.screens.first
+          else { return }
+          self.show(captured, anchor: anchor, screen: screen)
+          prefs.set(Date(), forKey: "lastPreview")
+          checks.previewStatus =
+            "Миниатюра показана в " + Date().formatted(date: .omitted, time: .standard)
+          if test {
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+            if !current.isCancelled { self.close() }
+          }
+        } catch {
+          if !current.isCancelled {
+            checks.previewStatus = "Ошибка захвата — " + error.localizedDescription
+          }
+        }
       }
     }
     pending = job
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.48, execute: job)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: job)
+  }
+  func show(_ image: CGImage, anchor: CGFloat, screen: NSScreen) {
+    let rect = NSRect(
+      x: min(max(screen.frame.minX + 8, anchor - 168), screen.frame.maxX - 344),
+      y: agent.target.maxY + 5, width: 336, height: 196)
+    let w = NSPanel(
+      contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+      defer: false)
+    w.hidesOnDeactivate = false
+    w.isOpaque = false
+    w.backgroundColor = .clear
+    w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+    w.level = .popUpMenu
+    w.ignoresMouseEvents = true
+    let view = NSImageView(frame: NSRect(origin: .zero, size: rect.size))
+    view.wantsLayer = true
+    view.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.86).cgColor
+    view.layer?.cornerRadius = 16
+    view.layer?.masksToBounds = true
+    view.imageScaling = .scaleProportionallyUpOrDown
+    view.image = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+    w.contentView = view
+    w.orderFrontRegardless()
+    panel = w
   }
 }
 let preview = Preview()
@@ -582,7 +635,7 @@ struct AppTile: View {
     }.buttonStyle(.plain).help(FileManager.default.displayName(atPath: path))
       .onHover { inside in
         hover.value = inside
-        if inside { preview.request(ident) } else { preview.close() }
+        if inside { preview.request(ident) } else { preview.leave(ident) }
       }
       .contextMenu {
         if let slot {
@@ -871,7 +924,7 @@ final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     guard want != shown else { return }
     shown = want
     if !shown {
-      preview.close()
+      if !preview.testing { preview.close() }
     } else {
       m.now = Date()
       if m.flags[3] { m.values = metrics.sample() }
