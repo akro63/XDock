@@ -60,6 +60,8 @@ func replaceDock(_ enabled: Bool) {
 func updateAccess() {
   let capture = CGPreflightScreenCaptureAccess()
   let media = CGPreflightPostEventAccess()
+  if m.screenAllowed != capture { m.screenAllowed = capture }
+  if m.mediaAllowed != media { m.mediaAllowed = media }
   if prefs.object(forKey: "canCapture") == nil || prefs.bool(forKey: "canCapture") != capture {
     prefs.set(capture, forKey: "canCapture")
   }
@@ -165,6 +167,8 @@ let switches = [
 ]
 let defaultsOn = [true, true, false, true, true, false, true, true]
 final class Model: ObservableObject {
+  @Published var screenAllowed = CGPreflightScreenCaptureAccess()
+  @Published var mediaAllowed = CGPreflightPostEventAccess()
   @Published var login = SMAppService.mainApp.status == .enabled
   func setLogin(_ enabled: Bool) {
     do {
@@ -180,7 +184,13 @@ final class Model: ObservableObject {
     }
   }
   @Published var paths = prefs.stringArray(forKey: "paths") ?? pinned()
-  @Published var flags = prefs.array(forKey: "flags") as? [Bool] ?? defaultsOn
+  // Preserve existing choices when a later version adds new switches.
+  @Published var flags: [Bool] = {
+    let saved = prefs.array(forKey: "flags") ?? []
+    return defaultsOn.enumerated().map { index, fallback in
+      saved.indices.contains(index) ? (saved[index] as? Bool ?? fallback) : fallback
+    }
+  }()
   @Published var size = prefs.object(forKey: "size") as? Double ?? 40
   @Published var zoom = prefs.object(forKey: "zoom") as? Double ?? 1.24
   @Published var duration = prefs.object(forKey: "duration") as? Double ?? 0.18
@@ -259,7 +269,10 @@ struct Options: View {
         Image(systemName: "square.stack.3d.up.fill").foregroundStyle(model.accent)
         Text("XDock")
         Spacer()
-        Text("0.3").font(.caption).foregroundStyle(.secondary)
+        Text(
+          Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "XDock"
+        ).font(.caption).foregroundStyle(.secondary)
       }.font(.title.bold())
       TabView {
         Form {
@@ -292,11 +305,12 @@ struct Options: View {
         Form {
           Section("Миниатюры окон") {
             Text(
-              model.now.timeIntervalSince1970 > 0 && CGPreflightScreenCaptureAccess()
+              model.screenAllowed
                 ? "Запись экрана разрешена" : "Нет доступа к записи экрана")
             Button("Настроить миниатюры") {
               model.flags[5] = true
               model.save()
+              if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
               if !CGPreflightScreenCaptureAccess() {
                 ws.open(
                   URL(
@@ -308,7 +322,7 @@ struct Options: View {
           }
           Section("Управление музыкой") {
             Text(
-              model.now.timeIntervalSince1970 > 0 && CGPreflightPostEventAccess()
+              model.mediaAllowed
                 ? "Медиаклавиши доступны" : "Нет доступа к управлению Mac")
             Button("Настроить медиаклавиши") {
               if !CGPreflightPostEventAccess() { CGRequestPostEventAccess() }
@@ -622,13 +636,29 @@ final class Agent: NSObject, NSApplicationDelegate {
     m.update = { [weak self] in
       replaceDock(m.flags[7])
       self?.rebuild()
-      if m.flags[5] && !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+
     }
     rebuild()
     panel.orderFrontRegardless()
     replaceDock(m.flags[7])
     m.forecast()
+    let lostScreen = prefs.bool(forKey: "canCapture") && !CGPreflightScreenCaptureAccess()
+    let lostMedia = prefs.bool(forKey: "canControl") && !CGPreflightPostEventAccess()
     updateAccess()
+    if lostScreen || lostMedia {
+      DispatchQueue.main.async {
+        let alert = NSAlert()
+        alert.messageText = "Проверьте доступ XDock"
+        let names = [lostScreen ? "запись экрана" : nil, lostMedia ? "управление Mac" : nil]
+          .compactMap { $0 }
+        alert.informativeText =
+          "Ранее были доступны: " + names.joined(separator: ", ")
+          + ". Параметры панели сохранены. Чтобы вернуть доступ, откройте вкладку «Доступ» в настройках XDock."
+        alert.addButton(withTitle: "Настройки XDock")
+        alert.addButton(withTitle: "Позже")
+        if alert.runModal() == .alertFirstButtonReturn { showSettings() }
+      }
+    }
     if CommandLine.arguments.contains("--setup-access") {
       m.flags[5] = true
       prefs.set(m.flags, forKey: "flags")

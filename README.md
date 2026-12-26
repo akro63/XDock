@@ -12,9 +12,9 @@ The interface is in Russian. This is an early source release for macOS 27.
 - Передаёт системные команды воспроизведения. Поддержка зависит от проигрывателя и разрешений macOS.
 - По желанию показывает миниатюру первого видимого окна приложения при наведении. Свёрнутые окна не поддерживаются.
 
-## Установщик 0.3.0
+## Установщик 0.3.1
 
-[Скачать XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.3.0/XDock.pkg) · [SHA-256](https://github.com/akro63/XDock/releases/download/v0.3.0/SHA256SUMS)
+[Скачать XDock.pkg](https://github.com/akro63/XDock/releases/download/v0.3.1/XDock.pkg) · [SHA-256](https://github.com/akro63/XDock/releases/download/v0.3.1/SHA256SUMS)
 
 Тестовый пакет без подписи Developer ID Installer и нотарификации Apple. macOS может запретить установку. В этом случае используйте сборку из исходников, сохранив системные настройки безопасности.
 
