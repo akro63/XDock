@@ -37,7 +37,7 @@ cat > "$out/resources/Welcome.html" <<HTML
 <meta charset="UTF-8"><style>body{font:15px -apple-system;line-height:1.55}</style>
 <h2>XDock $version</h2><p>Для Mac с Apple Silicon и macOS 27 или новее.</p>
 <p>Завершите XDock и другие приложения для замены Dock. Мастер установит XDock в папку «Программы». Ваши настройки сохранятся.</p>
-<p>При запуске XDock скрывает системный Dock. При обычном выходе он возвращается. Автообновления через GitHub можно отключить в меню XDock.</p>
+<p>При запуске XDock скрывает системный Dock. При обычном выходе он возвращается. Для установки обновлений выберите «Проверить обновления…» в меню XDock.</p>
 HTML
 cat > "$out/resources/Done.html" <<'HTML'
 <meta charset="UTF-8"><style>body{font:15px -apple-system;line-height:1.55}</style>

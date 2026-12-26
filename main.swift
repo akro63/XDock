@@ -497,6 +497,7 @@ final class Preview {
   var testing = false
   func close() {
     pending?.cancel()
+    pending = nil
     dismissal?.cancel()
     panel?.orderOut(nil)
     panel = nil
@@ -510,9 +511,11 @@ final class Preview {
   func leave(_ id: String) {
     guard owner == id, !testing else { return }
     dismissal?.cancel()
-    let job = DispatchWorkItem { [weak self] in if self?.owner == id { self?.close() } }
+    let job = DispatchWorkItem { [weak self] in
+      if self?.owner == id && self?.underPointer != true { self?.close() }
+    }
     dismissal = job
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: job)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.42, execute: job)
   }
   func request(_ id: String, test: Bool = false) {
     begin(id)
@@ -529,82 +532,17 @@ final class Preview {
     }
     let job = DispatchWorkItem { [weak self] in
       guard let self, let current = self.pending else { return }
-      guard CGPreflightScreenCaptureAccess() else {
-        checks.previewStatus = "Нет доступа к записи экрана."
-        return
-      }
       let anchor = test ? agent.target.midX : NSEvent.mouseLocation.x
       Task { @MainActor in
-        do {
-          let content = try await SCShareableContent.excludingDesktopWindows(
-            true, onScreenWindowsOnly: true)
-          guard !current.isCancelled else { return }
-          let candidates = content.windows.filter {
-            $0.owningApplication?.processID == app.processIdentifier && $0.windowLayer == 0
-              && $0.frame.width > 60 && $0.frame.height > 40
-          }
-          let list =
-            CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
-            as? [[String: Any]] ?? []
-          let order = list.compactMap { $0[kCGWindowNumber as String] as? UInt32 }
-          guard
-            let window = order.compactMap({ id in candidates.first { $0.windowID == id } }).first
-              ?? candidates.first
-          else {
-            checks.previewStatus = "Нет видимого окна. Разверните окно на текущем рабочем столе."
-            return
-          }
-          let config = SCStreamConfiguration()
-          let scale = min(640 / window.frame.width, 360 / window.frame.height)
-          config.width = max(1, Int(window.frame.width * scale))
-          config.height = max(1, Int(window.frame.height * scale))
-          config.showsCursor = false
-          let filter = SCContentFilter(desktopIndependentWindow: window)
-          let captured = try await SCScreenshotManager.captureImage(
-            contentFilter: filter, configuration: config)
-          guard !current.isCancelled, let screen = agent.panel.screen ?? NSScreen.screens.first
-          else { return }
-          self.show(captured, anchor: anchor, screen: screen)
-          prefs.set(Date(), forKey: "lastPreview")
-          checks.previewStatus =
-            "Миниатюра показана в " + Date().formatted(date: .omitted, time: .standard)
-          if test {
-            try await Task.sleep(nanoseconds: 5_000_000_000)
-            if !current.isCancelled { self.close() }
-          }
-        } catch {
-          if !current.isCancelled {
-            checks.previewStatus = "Ошибка захвата — " + error.localizedDescription
-          }
+        await self.loadWindows(app, anchor: anchor, current: current)
+        if test {
+          try? await Task.sleep(nanoseconds: 5_000_000_000)
+          if !current.isCancelled { self.close() }
         }
       }
     }
     pending = job
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: job)
-  }
-  func show(_ image: CGImage, anchor: CGFloat, screen: NSScreen) {
-    let rect = NSRect(
-      x: min(max(screen.frame.minX + 8, anchor - 168), screen.frame.maxX - 344),
-      y: agent.target.maxY + 5, width: 336, height: 196)
-    let w = NSPanel(
-      contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
-      defer: false)
-    w.hidesOnDeactivate = false
-    w.isOpaque = false
-    w.backgroundColor = .clear
-    w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    w.level = .popUpMenu
-    w.ignoresMouseEvents = true
-    let view = NSImageView(frame: NSRect(origin: .zero, size: rect.size))
-    view.wantsLayer = true
-    view.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.86).cgColor
-    view.layer?.cornerRadius = 16
-    view.layer?.masksToBounds = true
-    view.imageScaling = .scaleProportionallyUpOrDown
-    view.image = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
-    w.contentView = view
-    w.orderFrontRegardless()
-    panel = w
   }
 }
 let preview = Preview()
@@ -764,12 +702,14 @@ final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
       NSLog("Backup failed %@", error.localizedDescription)
     }
   }
-  private var updater: SPUStandardUpdaterController!
+  private lazy var updater = SPUStandardUpdaterController(
+    startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
   @objc func checkUpdates() { updater.checkForUpdates(nil) }
   @objc func toggleUpdates(_ item: NSMenuItem) {
-    let enabled = !updater.updater.automaticallyChecksForUpdates
+    let enabled = !prefs.bool(forKey: "scheduledFeedChecks")
+    prefs.set(enabled, forKey: "scheduledFeedChecks")
     updater.updater.automaticallyChecksForUpdates = enabled
-    updater.updater.automaticallyDownloadsUpdates = enabled
+    updater.updater.automaticallyDownloadsUpdates = false
     item.state = enabled ? .on : .off
   }
   let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -795,19 +735,22 @@ final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     }
     guardedDock = startRecovery()
     history.reset(m.clipboard)
-    updater = SPUStandardUpdaterController(
-      startingUpdater: true, updaterDelegate: self, userDriverDelegate: nil)
+    // Only explicit opt-in permits a background feed check. Installations stay manual.
+    let scheduled = prefs.bool(forKey: "scheduledFeedChecks")
+    prefs.set(scheduled, forKey: "SUEnableAutomaticChecks")
+    prefs.set(false, forKey: "SUAutomaticallyUpdate")
+    if scheduled { _ = updater }
     let menu = NSMenu()
     for (title, action) in [
       ("Настройки XDock…", #selector(options)), ("Показать панель", #selector(reveal)),
       ("Проверить обновления…", #selector(checkUpdates)),
-      ("Автообновления", #selector(toggleUpdates(_:))),
+      ("Проверять обновления в фоне", #selector(toggleUpdates(_:))),
       ("Завершить XDock", #selector(quit)),
     ] {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = self
       if action == #selector(toggleUpdates(_:)) {
-        item.state = updater.updater.automaticallyChecksForUpdates ? .on : .off
+        item.state = scheduled ? .on : .off
       }
     }
     status.menu = menu
@@ -826,6 +769,10 @@ final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     m.apps()
     if m.flags[3] { m.values = metrics.sample() }
     m.update = { [weak self] in
+      if !m.flags[5] {
+        preview.close()
+        thumbnails.clear()
+      }
       replaceDock(m.flags[7])
       self?.rebuild()
 
@@ -874,6 +821,7 @@ final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     ] {
       ws.notificationCenter.addObserver(forName: event, object: nil, queue: .main) {
         [weak self] _ in
+        if event == NSWorkspace.didTerminateApplicationNotification { thumbnails.clear() }
         let prior = m.extra
         m.apps()
         if prior != m.extra && m.flags[6] { self?.rebuild() }
@@ -919,7 +867,7 @@ final class Agent: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     let inside =
       point.x >= target.minX && point.x <= target.maxX && point.y >= target.minY + 9
       && point.y <= (shown ? target.maxY : target.minY + 13)
-    if inside { last = Date() }
+    if inside || preview.underPointer { last = Date() }
     let want = !m.flags[0] || Date() < until || Date().timeIntervalSince(last) < 0.42
     guard want != shown else { return }
     shown = want

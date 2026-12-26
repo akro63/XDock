@@ -9,7 +9,7 @@ mkdir -p "$app/Contents/Frameworks"
 ditto build/sparkle/Sparkle.framework "$app/Contents/Frameworks/Sparkle.framework"
 cp build/sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
 cp LICENSE "$app/Contents/Resources/XDock-LICENSE.txt"
-swiftc -swift-version 5 -O -F build/sparkle -framework Sparkle -Xlinker -rpath -Xlinker '@executable_path/../Frameworks' main.swift Features.swift -o "$app/Contents/MacOS/XDock"
+swiftc -swift-version 5 -O -F build/sparkle -framework Sparkle -Xlinker -rpath -Xlinker '@executable_path/../Frameworks' main.swift Features.swift Windows.swift -o "$app/Contents/MacOS/XDock"
 tmp=$(mktemp -d)
 mkdir "$tmp/App.iconset"
 swift Icon.swift "$tmp/App.iconset"
