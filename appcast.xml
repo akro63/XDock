@@ -5,15 +5,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <title>XDock</title>
 <sparkle:bundleIdentifier>io.github.akro63.XDock</sparkle:bundleIdentifier>
 <item>
-<title>XDock 0.3.2</title>
-<pubDate>Sat, 26 Dec 2026 11:36:59 +0000</pubDate>
-<sparkle:version>5</sparkle:version>
-<sparkle:shortVersionString>0.3.2</sparkle:shortVersionString>
+<title>XDock 0.4.0</title>
+<pubDate>Sat, 26 Dec 2026 13:16:55 +0000</pubDate>
+<sparkle:version>6</sparkle:version>
+<sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
-<enclosure url="https://github.com/akro63/XDock/releases/download/v0.3.2/XDock-0.3.2.zip" sparkle:edSignature="hDZZxS6PWllr9iS505zWp374cx+ijagVDkPzIw2foYbSL/pshusEbucNU76/G6L1hRY6iilZlYjKF7ZOjq8LCw==" length="2470071" type="application/octet-stream"></enclosure>
+<enclosure url="https://github.com/akro63/XDock/releases/download/v0.4.0/XDock-0.4.0.zip" sparkle:edSignature="/st3EOifjsI3O7ukFmJHLbLS7Xnp08bghU+kofP7JsLdU+FCxtFhgcBp0d3p9cGpqw7+zVaUYNQbcWedfrU9CQ==" length="2562397" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: mSyag7LL9OmgrkhxgxlZ7hGSbvF/uhpbQJxHIIKdE3wZDk8nkSGeR7aTiTaoOJsDmMwbJQfOWuIBJewmEw9QAw==
+edSignature: 96C0n6KxmkTvfao0ALH1iSbH7XtYl+pOvZ9LKIAu0uiuQIZgUkPxzCYmuIwncXqDyQghr4l/93Ul1OeRbJoeAg==
 length: 1025
 -->
