@@ -56,6 +56,16 @@ func replaceDock(_ enabled: Bool) {
   _ = run("/usr/bin/killall", ["-u", NSUserName(), "Dock"])
 }
 
+func updateAccess() {
+  let capture = CGPreflightScreenCaptureAccess()
+  let media = CGPreflightPostEventAccess()
+  if prefs.object(forKey: "canCapture") == nil || prefs.bool(forKey: "canCapture") != capture {
+    prefs.set(capture, forKey: "canCapture")
+  }
+  if prefs.object(forKey: "canControl") == nil || prefs.bool(forKey: "canControl") != media {
+    prefs.set(media, forKey: "canControl")
+  }
+}
 func media(_ code: Int) {
   if !CGPreflightPostEventAccess() {
     CGRequestPostEventAccess()
@@ -67,6 +77,7 @@ func media(_ code: Int) {
       modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0,
       windowNumber: 0, context: nil, subtype: 8, data1: (code << 16) | (state << 8), data2: -1)
     e?.cgEvent?.post(tap: .cghidEventTap)
+    if state == 0xb && e != nil { prefs.set(Date(), forKey: "lastMediaEvent") }
   }
 }
 
@@ -247,7 +258,7 @@ struct Options: View {
         Image(systemName: "square.stack.3d.up.fill").foregroundStyle(model.accent)
         Text("XDock")
         Spacer()
-        Text("0.1").font(.caption).foregroundStyle(.secondary)
+        Text("0.2").font(.caption).foregroundStyle(.secondary)
       }.font(.title.bold())
       TabView {
         Form {
@@ -277,6 +288,42 @@ struct Options: View {
                   "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
           }
         }.formStyle(.grouped).tabItem { Label("Виджеты", systemImage: "square.grid.2x2") }
+        Form {
+          Section("Миниатюры окон") {
+            Text(
+              model.now.timeIntervalSince1970 > 0 && CGPreflightScreenCaptureAccess()
+                ? "Запись экрана разрешена" : "Нет доступа к записи экрана")
+            Button("Настроить миниатюры") {
+              model.flags[5] = true
+              model.save()
+              if !CGPreflightScreenCaptureAccess() {
+                ws.open(
+                  URL(
+                    string:
+                      "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                  )!)
+              }
+            }
+          }
+          Section("Управление музыкой") {
+            Text(
+              model.now.timeIntervalSince1970 > 0 && CGPreflightPostEventAccess()
+                ? "Медиаклавиши доступны" : "Нет доступа к управлению Mac")
+            Button("Настроить медиаклавиши") {
+              if !CGPreflightPostEventAccess() { CGRequestPostEventAccess() }
+              if !CGPreflightPostEventAccess() {
+                ws.open(
+                  URL(
+                    string:
+                      "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+                  )!)
+              }
+            }
+          }
+          Text(
+            "Включите XDock в системных настройках. Если macOS предложит перезапуск, подтвердите его."
+          ).font(.callout)
+        }.formStyle(.grouped).tabItem { Label("Доступ", systemImage: "lock") }
         VStack {
           List {
             ForEach(model.paths.indices, id: \.self) { i in
@@ -365,6 +412,7 @@ final class Preview {
           current?.isCancelled == false, let screen = NSScreen.screens.first
         else { return }
         let img = NSImage(cgImage: captured, size: .zero)
+        prefs.set(Date(), forKey: "lastPreview")
         let rect = NSRect(
           x: min(max(screen.frame.minX, NSEvent.mouseLocation.x - 125), screen.frame.maxX - 250),
           y: screen.frame.minY + 100, width: 250, height: 156)
@@ -564,9 +612,19 @@ final class Agent: NSObject, NSApplicationDelegate {
     panel.orderFrontRegardless()
     replaceDock(m.flags[7])
     m.forecast()
+    updateAccess()
+    if CommandLine.arguments.contains("--setup-access") {
+      m.flags[5] = true
+      prefs.set(m.flags, forKey: "flags")
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        if !CGPreflightPostEventAccess() { CGRequestPostEventAccess() }
+      }
+    }
     Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { _ in m.forecast() }
     Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
       guard let self else { return }
+      updateAccess()
       let prior = m.extra
       m.apps()
       m.now = Date()
